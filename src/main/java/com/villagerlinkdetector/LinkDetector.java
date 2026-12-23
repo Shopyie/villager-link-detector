@@ -22,8 +22,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
@@ -72,8 +72,24 @@ public final class LinkDetector {
 		this.cfg = cfg;
 	}
 
+	private static final Map<UUID, Integer> ENTITY_IDS = new java.util.concurrent.ConcurrentHashMap<>();
+
 	public static ResourceKey<VillagerProfession> professionOf(Villager villager) {
-		return villager.getVillagerData().profession().unwrapKey().orElse(VillagerProfession.NONE);
+		return WorkstationIndex.profKey(villager.getVillagerData().getProfession());
+	}
+
+	public static Villager findVillager(ClientLevel level, UUID uuid) {
+		Integer id = ENTITY_IDS.get(uuid);
+		if (id != null && level.getEntity(id) instanceof Villager v && uuid.equals(v.getUUID())) {
+			return v;
+		}
+		for (Entity e : level.entitiesForRendering()) {
+			if (e instanceof Villager v && uuid.equals(v.getUUID())) {
+				ENTITY_IDS.put(uuid, v.getId());
+				return v;
+			}
+		}
+		return null;
 	}
 
 	public List<HijackHighlight> activeHijacks() {
@@ -233,6 +249,7 @@ public final class LinkDetector {
 	public void onEntityLoad(Entity entity) {
 		if (entity instanceof Villager v) {
 			UUID uuid = v.getUUID();
+			ENTITY_IDS.put(uuid, v.getId());
 			firstSeenTick.put(uuid, tickCount);
 			cachedProf.put(uuid, professionOf(v));
 		}
@@ -241,6 +258,7 @@ public final class LinkDetector {
 	public void onEntityUnload(Entity entity) {
 		if (entity instanceof Villager v) {
 			UUID uuid = v.getUUID();
+			ENTITY_IDS.remove(uuid);
 			if (v.isDeadOrDying()) {
 				invalidateDeadVillager(uuid);
 				return;
@@ -281,7 +299,7 @@ public final class LinkDetector {
 				if (existing != null && !prof.equals(existing.profession())) {
 					// Delay invalidating NONE on freshly spawned entities until initial synched metadata arrives.
 					long seenAge = tickCount - firstSeenTick.getOrDefault(uuid, tickCount);
-					if (!prof.equals(VillagerProfession.NONE) || seenAge >= SPAWN_DATA_GRACE_TICKS) {
+					if (!prof.equals(WorkstationIndex.PROF_NONE) || seenAge >= SPAWN_DATA_GRACE_TICKS) {
 						store.removeJobLink(uuid);
 					}
 				}
@@ -299,6 +317,7 @@ public final class LinkDetector {
 	}
 
 	public void reset() {
+		ENTITY_IDS.clear();
 		cachedProf.clear();
 		firstSeenTick.clear();
 		lastEvent14Tick.clear();
@@ -321,7 +340,7 @@ public final class LinkDetector {
 		if (existing != null && !next.equals(existing.profession())) {
 			store.removeJobLink(uuid);
 		}
-		if (!prev.equals(VillagerProfession.NONE) || !WorkstationIndex.isWorkingProfession(next)) {
+		if (!prev.equals(WorkstationIndex.PROF_NONE) || !WorkstationIndex.isWorkingProfession(next)) {
 			return;
 		}
 		Long evTick = lastEvent14Tick.get(uuid);
@@ -415,7 +434,7 @@ public final class LinkDetector {
 			dir
 		);
 		player.sendSystemMessage(msg);
-		player.sendOverlayMessage(msg);
+		player.displayClientMessage(msg, true);
 	}
 
 	private static String relativeDirection(float yawDeg, double dx, double dy, double dz) {
@@ -455,8 +474,8 @@ public final class LinkDetector {
 			}
 			it.remove();
 
-			Entity e = level.getEntity(ps.villagerUuid());
-			if (!(e instanceof Villager v) || !v.isAlive() || v.isDeadOrDying()) {
+			Villager v = findVillager(level, ps.villagerUuid());
+			if (v == null || !v.isAlive() || v.isDeadOrDying()) {
 				continue;
 			}
 			if (!ps.prof().equals(professionOf(v))) {
@@ -561,7 +580,7 @@ public final class LinkDetector {
 			if (rec.villagerUuid().equals(self)) {
 				continue;
 			}
-			if (level.getEntity(rec.villagerUuid()) instanceof Villager owner
+			if (findVillager(level, rec.villagerUuid()) instanceof Villager owner
 				&& owner.isAlive()
 				&& !owner.isDeadOrDying()
 				&& owner.position().distanceToSqr(center) <= 16.0) {

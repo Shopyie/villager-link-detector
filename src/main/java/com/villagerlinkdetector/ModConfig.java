@@ -9,11 +9,11 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import net.minecraft.client.resources.language.I18n;
-import net.minecraft.util.Mth;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.neoforged.fml.loading.FMLPaths;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.npc.VillagerProfession;
 
 public final class ModConfig {
 	public enum HudPosition {

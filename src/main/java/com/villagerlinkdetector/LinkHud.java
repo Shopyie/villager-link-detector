@@ -6,24 +6,25 @@ import com.villagerlinkdetector.LinkStore.Source;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.LayeredDraw;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.level.block.AbstractBedBlock;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.gui.GuiLayer;
 
-public final class LinkHud implements GuiLayer {
+public final class LinkHud implements LayeredDraw.Layer {
 	private static final int BG_COLOR = 0xAA10141A;
 	private static final int BORDER_COLOR = 0xFF445566;
 	private static final int TEXT_COLOR = 0xFFFFFFFF;
@@ -46,7 +47,7 @@ public final class LinkHud implements GuiLayer {
 	}
 
 	@Override
-	public void render(GuiGraphicsExtractor extractor, net.minecraft.client.DeltaTracker deltaTracker) {
+	public void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
 		if (!VillagerLinkDetector.overlayEnabled) {
 			return;
 		}
@@ -55,7 +56,7 @@ public final class LinkHud implements GuiLayer {
 		if (level == null || mc.player == null) {
 			return;
 		}
-		if (mc.debugEntries != null && mc.debugEntries.isOverlayVisible()) {
+		if (mc.getDebugOverlay().showDebugScreen()) {
 			return;
 		}
 
@@ -68,7 +69,6 @@ public final class LinkHud implements GuiLayer {
 			lines.add(new HudLine(I18n.get("vld.hud.filter", WorkstationIndex.professionName(cfg.professionFilter)), MUTED_COLOR));
 		}
 
-		extractor.nextStratum();
 		Font font = mc.font;
 		int maxW = 0;
 		for (HudLine line : lines) {
@@ -79,8 +79,8 @@ public final class LinkHud implements GuiLayer {
 		int lineH = 10;
 		int w = maxW + pad * 2;
 		int h = lines.size() * lineH + pad * 2 - 2;
-		int sw = extractor.guiWidth();
-		int sh = extractor.guiHeight();
+		int sw = graphics.guiWidth();
+		int sh = graphics.guiHeight();
 
 		int x;
 		int y;
@@ -103,12 +103,12 @@ public final class LinkHud implements GuiLayer {
 			}
 		}
 
-		extractor.fill(x - 1, y - 1, x + w + 1, y + h + 1, BORDER_COLOR);
-		extractor.fill(x, y, x + w, y + h, BG_COLOR);
+		graphics.fill(x - 1, y - 1, x + w + 1, y + h + 1, BORDER_COLOR);
+		graphics.fill(x, y, x + w, y + h, BG_COLOR);
 
 		int ty = y + pad;
 		for (HudLine line : lines) {
-			extractor.text(font, line.text(), x + pad, ty, line.color(), true);
+			graphics.drawString(font, line.text(), x + pad, ty, line.color(), true);
 			ty += lineH;
 		}
 	}
@@ -126,7 +126,7 @@ public final class LinkHud implements GuiLayer {
 				if (cfg.professionFilter != null && !cfg.professionFilter.equals(WorkstationIndex.professionForBlock(state.getBlock()))) return List.of();
 				return buildWorkstationLines(level, pos.immutable(), state);
 			}
-			if (cfg.showBeds && state.getBlock() instanceof AbstractBedBlock) {
+			if (cfg.showBeds && state.getBlock() instanceof BedBlock) {
 				BlockPos headPos = WorkstationIndex.resolveBedHeadPos(level, pos, state);
 				if (headPos != null) {
 					return buildBedLines(level, headPos);
@@ -221,7 +221,8 @@ public final class LinkHud implements GuiLayer {
 		lines.add(new HudLine(I18n.get("vld.hud.conflict", links.size()), RED_COLOR));
 		double bestDist = Double.MAX_VALUE;
 		for (LinkRecord rec : links) {
-			if (level.getEntity(rec.villagerUuid()) instanceof Villager v) {
+			Villager v = LinkDetector.findVillager(level, rec.villagerUuid());
+			if (v != null) {
 				bestDist = Math.min(bestDist, v.position().distanceTo(Vec3.atCenterOf(pos)));
 			}
 		}
@@ -237,7 +238,7 @@ public final class LinkHud implements GuiLayer {
 		List<HudLine> lines = new ArrayList<>(3);
 		lines.add(new HudLine(I18n.get("vld.hud.bed_title"), CYAN_COLOR));
 		LinkRecord rec = store.getBedLinkAt(headPos);
-		if (cfg.professionFilter != null && (rec == null || !(level.getEntity(rec.villagerUuid()) instanceof Villager owner)
+		if (cfg.professionFilter != null && (rec == null || !(LinkDetector.findVillager(level, rec.villagerUuid()) instanceof Villager owner)
 				|| !cfg.professionFilter.equals(LinkDetector.professionOf(owner)))) return List.of();
 		if (rec == null) {
 			lines.add(new HudLine(I18n.get("vld.hud.no_known_link"), MUTED_COLOR));
@@ -249,7 +250,8 @@ public final class LinkHud implements GuiLayer {
 	}
 
 	private static HudLine distanceToVillagerLine(ClientLevel level, LinkRecord rec, BlockPos pos) {
-		if (level.getEntity(rec.villagerUuid()) instanceof Villager v) {
+		Villager v = LinkDetector.findVillager(level, rec.villagerUuid());
+		if (v != null) {
 			double dist = v.position().distanceTo(Vec3.atCenterOf(pos));
 			return new HudLine(I18n.get("vld.hud.villager_dist", String.format(Locale.ROOT, "%.1f", dist)), TEXT_COLOR);
 		}

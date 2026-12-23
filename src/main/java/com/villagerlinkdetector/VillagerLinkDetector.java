@@ -3,16 +3,17 @@ package com.villagerlinkdetector;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.AbstractBedBlock;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -22,11 +23,10 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
@@ -64,27 +64,25 @@ public final class VillagerLinkDetector {
 		}
 	}
 
-	private static final KeyMapping.Category KEY_CATEGORY = new KeyMapping.Category(
-		Identifier.fromNamespaceAndPath(CONFIG_DIR, "main")
-	);
+	private static final String KEY_CATEGORY = "key.category.villager-link-detector.main";
 
 	private static final KeyMapping TOGGLE_KEY = new KeyMapping(
 		"key.villager-link-detector.toggle",
-		InputConstants.Type.KEYBOARD,
+		InputConstants.Type.KEYSYM,
 		InputConstants.KEY_V,
 		KEY_CATEGORY
 	);
 
 	private static final KeyMapping MODE_KEY = new KeyMapping(
 		"key.villager-link-detector.mode",
-		InputConstants.Type.KEYBOARD,
+		InputConstants.Type.KEYSYM,
 		InputConstants.KEY_B,
 		KEY_CATEGORY
 	);
 
 	private static final KeyMapping CLEAR_KEY = new KeyMapping(
 		"key.villager-link-detector.clear",
-		InputConstants.Type.KEYBOARD,
+		InputConstants.Type.KEYSYM,
 		InputConstants.KEY_N,
 		KEY_CATEGORY
 	);
@@ -108,14 +106,13 @@ public final class VillagerLinkDetector {
 		container.registerExtensionPoint(IConfigScreenFactory.class, (c, parent) -> new ConfigScreen(parent, CONFIG));
 
 		modBus.addListener(RegisterKeyMappingsEvent.class, e -> {
-			e.registerCategory(KEY_CATEGORY);
 			e.register(TOGGLE_KEY);
 			e.register(MODE_KEY);
 			e.register(CLEAR_KEY);
 		});
 
 		modBus.addListener(RegisterGuiLayersEvent.class, e ->
-			e.registerAbove(VanillaGuiLayers.CROSSHAIR, Identifier.fromNamespaceAndPath(MOD_ID, "hud"), HUD)
+			e.registerAbove(VanillaGuiLayers.CROSSHAIR, ResourceLocation.fromNamespaceAndPath(MOD_ID, "hud"), HUD)
 		);
 
 		IEventBus bus = NeoForge.EVENT_BUS;
@@ -123,9 +120,9 @@ public final class VillagerLinkDetector {
 			VldCommands.register(e.getDispatcher(), INDEX, STORE, CONFIG)
 		);
 		bus.addListener(ChunkEvent.Load.class, e -> {
-			if (e.getLevel() instanceof ClientLevel level) {
+			if (e.getLevel() instanceof ClientLevel level && e.getChunk() instanceof net.minecraft.world.level.chunk.LevelChunk chunk) {
 				ensureContext(Minecraft.getInstance(), level);
-				INDEX.onChunkLoad(e.getChunk());
+				INDEX.onChunkLoad(chunk);
 			}
 		});
 		bus.addListener(ChunkEvent.Unload.class, e -> {
@@ -146,16 +143,17 @@ public final class VillagerLinkDetector {
 		});
 		bus.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> resetContext(Minecraft.getInstance()));
 		bus.addListener(ClientTickEvent.Post.class, e -> onEndTick(Minecraft.getInstance()));
-		bus.addListener(ExtractLevelRenderStateEvent.class, e -> RENDERER.extract(e.getLevel(), e.getDeltaTracker()));
-		bus.addListener(SubmitCustomGeometryEvent.class, e ->
-			RENDERER.collectSubmits(e.getLevelRenderState(), e.getSubmitNodeCollector(), e.getPoseStack())
-		);
+		bus.addListener(RenderLevelStageEvent.class, e -> {
+			if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+				RENDERER.render(e.getPoseStack(), e.getCamera(), e.getPartialTick());
+			}
+		});
 	}
 
 	private static void onEndTick(Minecraft mc) {
 		if (openConfigNextTick) {
 			openConfigNextTick = false;
-			mc.gui.setScreen(new ConfigScreen(null, CONFIG));
+			mc.setScreen(new ConfigScreen(null, CONFIG));
 		}
 		if (mc.level == null) {
 			if (activeLevel != null) {
@@ -233,7 +231,7 @@ public final class VillagerLinkDetector {
 			if (mc.player == null || mc.level == null) {
 				continue;
 			}
-			if (mc.hasShiftDown()) {
+			if (Screen.hasShiftDown()) {
 				int count = STORE.clearInRadius(mc.player.position(), 16.0, mc.level);
 				notifyPlayer(mc, Component.translatable("vld.msg.cleared_radius", 16, count));
 				continue;
@@ -254,7 +252,7 @@ public final class VillagerLinkDetector {
 		if (mc.hitResult instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK && mc.level != null) {
 			BlockPos pos = bhr.getBlockPos();
 			BlockState state = mc.level.getBlockState(pos);
-			if (state.getBlock() instanceof AbstractBedBlock) {
+			if (state.getBlock() instanceof BedBlock) {
 				BlockPos head = WorkstationIndex.resolveBedHeadPos(mc.level, pos, state);
 				return head != null ? STORE.clearAtPos(head) : 0;
 			}
@@ -265,7 +263,7 @@ public final class VillagerLinkDetector {
 
 	private static void notifyPlayer(Minecraft mc, Component message) {
 		if (mc.player != null) {
-			mc.player.sendOverlayMessage(message);
+			mc.player.displayClientMessage(message, true);
 		}
 	}
 }

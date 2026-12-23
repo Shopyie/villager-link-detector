@@ -7,16 +7,19 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.AbstractBedBlock;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -26,22 +29,24 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
 
 public final class WorkstationIndex {
+	public static final ResourceKey<VillagerProfession> PROF_NONE = profKey(VillagerProfession.NONE);
+
 	public static final Map<ResourceKey<VillagerProfession>, Set<Block>> PROFESSION_BLOCKS = Map.ofEntries(
-		Map.entry(VillagerProfession.ARMORER, Set.of(Blocks.BLAST_FURNACE)),
-		Map.entry(VillagerProfession.BUTCHER, Set.of(Blocks.SMOKER)),
-		Map.entry(VillagerProfession.CARTOGRAPHER, Set.of(Blocks.CARTOGRAPHY_TABLE)),
-		Map.entry(VillagerProfession.CLERIC, Set.of(Blocks.BREWING_STAND)),
-		Map.entry(VillagerProfession.FARMER, Set.of(Blocks.COMPOSTER)),
-		Map.entry(VillagerProfession.FISHERMAN, Set.of(Blocks.BARREL)),
-		Map.entry(VillagerProfession.FLETCHER, Set.of(Blocks.FLETCHING_TABLE)),
-		Map.entry(VillagerProfession.LEATHERWORKER, Set.of(
+		Map.entry(profKey(VillagerProfession.ARMORER), Set.of(Blocks.BLAST_FURNACE)),
+		Map.entry(profKey(VillagerProfession.BUTCHER), Set.of(Blocks.SMOKER)),
+		Map.entry(profKey(VillagerProfession.CARTOGRAPHER), Set.of(Blocks.CARTOGRAPHY_TABLE)),
+		Map.entry(profKey(VillagerProfession.CLERIC), Set.of(Blocks.BREWING_STAND)),
+		Map.entry(profKey(VillagerProfession.FARMER), Set.of(Blocks.COMPOSTER)),
+		Map.entry(profKey(VillagerProfession.FISHERMAN), Set.of(Blocks.BARREL)),
+		Map.entry(profKey(VillagerProfession.FLETCHER), Set.of(Blocks.FLETCHING_TABLE)),
+		Map.entry(profKey(VillagerProfession.LEATHERWORKER), Set.of(
 			Blocks.CAULDRON, Blocks.WATER_CAULDRON, Blocks.LAVA_CAULDRON, Blocks.POWDER_SNOW_CAULDRON
 		)),
-		Map.entry(VillagerProfession.LIBRARIAN, Set.of(Blocks.LECTERN)),
-		Map.entry(VillagerProfession.MASON, Set.of(Blocks.STONECUTTER)),
-		Map.entry(VillagerProfession.SHEPHERD, Set.of(Blocks.LOOM)),
-		Map.entry(VillagerProfession.TOOLSMITH, Set.of(Blocks.SMITHING_TABLE)),
-		Map.entry(VillagerProfession.WEAPONSMITH, Set.of(Blocks.GRINDSTONE))
+		Map.entry(profKey(VillagerProfession.LIBRARIAN), Set.of(Blocks.LECTERN)),
+		Map.entry(profKey(VillagerProfession.MASON), Set.of(Blocks.STONECUTTER)),
+		Map.entry(profKey(VillagerProfession.SHEPHERD), Set.of(Blocks.LOOM)),
+		Map.entry(profKey(VillagerProfession.TOOLSMITH), Set.of(Blocks.SMITHING_TABLE)),
+		Map.entry(profKey(VillagerProfession.WEAPONSMITH), Set.of(Blocks.GRINDSTONE))
 	);
 
 	private static final Map<Block, ResourceKey<VillagerProfession>> BLOCK_TO_PROFESSION;
@@ -57,22 +62,27 @@ public final class WorkstationIndex {
 	}
 
 	private static final Map<SoundEvent, ResourceKey<VillagerProfession>> SOUND_TO_PROFESSION = Map.ofEntries(
-		Map.entry(SoundEvents.VILLAGER_WORK_ARMORER, VillagerProfession.ARMORER),
-		Map.entry(SoundEvents.VILLAGER_WORK_BUTCHER, VillagerProfession.BUTCHER),
-		Map.entry(SoundEvents.VILLAGER_WORK_CARTOGRAPHER, VillagerProfession.CARTOGRAPHER),
-		Map.entry(SoundEvents.VILLAGER_WORK_CLERIC, VillagerProfession.CLERIC),
-		Map.entry(SoundEvents.VILLAGER_WORK_FARMER, VillagerProfession.FARMER),
-		Map.entry(SoundEvents.VILLAGER_WORK_FISHERMAN, VillagerProfession.FISHERMAN),
-		Map.entry(SoundEvents.VILLAGER_WORK_FLETCHER, VillagerProfession.FLETCHER),
-		Map.entry(SoundEvents.VILLAGER_WORK_LEATHERWORKER, VillagerProfession.LEATHERWORKER),
-		Map.entry(SoundEvents.VILLAGER_WORK_LIBRARIAN, VillagerProfession.LIBRARIAN),
-		Map.entry(SoundEvents.VILLAGER_WORK_MASON, VillagerProfession.MASON),
-		Map.entry(SoundEvents.VILLAGER_WORK_SHEPHERD, VillagerProfession.SHEPHERD),
-		Map.entry(SoundEvents.VILLAGER_WORK_TOOLSMITH, VillagerProfession.TOOLSMITH),
-		Map.entry(SoundEvents.VILLAGER_WORK_WEAPONSMITH, VillagerProfession.WEAPONSMITH)
+		Map.entry(SoundEvents.VILLAGER_WORK_ARMORER, profKey(VillagerProfession.ARMORER)),
+		Map.entry(SoundEvents.VILLAGER_WORK_BUTCHER, profKey(VillagerProfession.BUTCHER)),
+		Map.entry(SoundEvents.VILLAGER_WORK_CARTOGRAPHER, profKey(VillagerProfession.CARTOGRAPHER)),
+		Map.entry(SoundEvents.VILLAGER_WORK_CLERIC, profKey(VillagerProfession.CLERIC)),
+		Map.entry(SoundEvents.VILLAGER_WORK_FARMER, profKey(VillagerProfession.FARMER)),
+		Map.entry(SoundEvents.VILLAGER_WORK_FISHERMAN, profKey(VillagerProfession.FISHERMAN)),
+		Map.entry(SoundEvents.VILLAGER_WORK_FLETCHER, profKey(VillagerProfession.FLETCHER)),
+		Map.entry(SoundEvents.VILLAGER_WORK_LEATHERWORKER, profKey(VillagerProfession.LEATHERWORKER)),
+		Map.entry(SoundEvents.VILLAGER_WORK_LIBRARIAN, profKey(VillagerProfession.LIBRARIAN)),
+		Map.entry(SoundEvents.VILLAGER_WORK_MASON, profKey(VillagerProfession.MASON)),
+		Map.entry(SoundEvents.VILLAGER_WORK_SHEPHERD, profKey(VillagerProfession.SHEPHERD)),
+		Map.entry(SoundEvents.VILLAGER_WORK_TOOLSMITH, profKey(VillagerProfession.TOOLSMITH)),
+		Map.entry(SoundEvents.VILLAGER_WORK_WEAPONSMITH, profKey(VillagerProfession.WEAPONSMITH))
 	);
 
 	private final Map<ChunkPos, Set<BlockPos>> byChunk = new ConcurrentHashMap<>();
+
+	public static ResourceKey<VillagerProfession> profKey(VillagerProfession prof) {
+		ResourceLocation id = BuiltInRegistries.VILLAGER_PROFESSION.getKey(prof);
+		return ResourceKey.create(Registries.VILLAGER_PROFESSION, id);
+	}
 
 	public static boolean isWorkstationState(BlockState state) {
 		return BLOCK_TO_PROFESSION.containsKey(state.getBlock());
@@ -102,25 +112,26 @@ public final class WorkstationIndex {
 		if (prof == null) {
 			return "-";
 		}
-		VillagerProfession value = BuiltInRegistries.VILLAGER_PROFESSION.getValue(prof);
-		return value != null ? value.name().getString() : prof.identifier().getPath();
+		String path = prof.location().getPath();
+		String key = "entity.minecraft.villager." + path;
+		return I18n.exists(key) ? I18n.get(key) : path;
 	}
 
 	public static boolean isBedHead(BlockState state) {
-		return state.getBlock() instanceof AbstractBedBlock && state.getValue(AbstractBedBlock.PART) == BedPart.HEAD;
+		return state.getBlock() instanceof BedBlock && state.getValue(BedBlock.PART) == BedPart.HEAD;
 	}
 
 	public static BlockPos resolveBedHeadPos(ClientLevel level, BlockPos pos, BlockState state) {
-		if (!(state.getBlock() instanceof AbstractBedBlock)) {
+		if (!(state.getBlock() instanceof BedBlock)) {
 			return null;
 		}
-		if (state.getValue(AbstractBedBlock.PART) == BedPart.HEAD) {
+		if (state.getValue(BedBlock.PART) == BedPart.HEAD) {
 			return pos.immutable();
 		}
-		BlockPos headPos = pos.relative(AbstractBedBlock.getConnectedDirection(state));
+		BlockPos headPos = pos.relative(BedBlock.getConnectedDirection(state));
 		if (level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(headPos.getX()), SectionPos.blockToSectionCoord(headPos.getZ()))) {
 			BlockState headState = level.getBlockState(headPos);
-			if (!isBedHead(headState) || !headPos.relative(AbstractBedBlock.getConnectedDirection(headState)).equals(pos)) {
+			if (!isBedHead(headState) || !headPos.relative(BedBlock.getConnectedDirection(headState)).equals(pos)) {
 				return null;
 			}
 		}
@@ -168,7 +179,7 @@ public final class WorkstationIndex {
 	public boolean onBlockUpdate(BlockPos pos, BlockState state) {
 		// Section block updates reuse a MutableBlockPos across callbacks.
 		BlockPos imm = pos.immutable();
-		ChunkPos cp = ChunkPos.containing(imm);
+		ChunkPos cp = new ChunkPos(imm);
 		if (isWorkstationState(state)) {
 			return byChunk.computeIfAbsent(cp, k -> ConcurrentHashMap.newKeySet()).add(imm);
 		}

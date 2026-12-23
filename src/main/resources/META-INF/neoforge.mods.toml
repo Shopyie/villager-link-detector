@@ -20,13 +20,13 @@ config = "villager_link_detector.mixins.json"
 [[dependencies.villager_link_detector]]
 modId = "neoforge"
 type = "required"
-versionRange = "[26.3,26.4)"
+versionRange = "[21.1,21.2)"
 ordering = "NONE"
 side = "CLIENT"
 
 [[dependencies.villager_link_detector]]
 modId = "minecraft"
 type = "required"
-versionRange = "[26.3,26.4)"
+versionRange = "[1.21.1,1.22)"
 ordering = "NONE"
 side = "CLIENT"

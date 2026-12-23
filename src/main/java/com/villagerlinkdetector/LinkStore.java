@@ -22,11 +22,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 
@@ -259,8 +258,8 @@ public final class LinkStore {
 			return true;
 		}
 		if (level != null) {
-			Entity e = level.getEntity(rec.villagerUuid());
-			if (e instanceof Villager v && v.position().distanceToSqr(center) <= r2) {
+			Villager v = LinkDetector.findVillager(level, rec.villagerUuid());
+			if (v != null && v.position().distanceToSqr(center) <= r2) {
 				return true;
 			}
 		}
@@ -471,7 +470,7 @@ public final class LinkStore {
 		} else {
 			return null;
 		}
-		String dimFile = sanitize(level.dimension().identifier().toString()) + ".json";
+		String dimFile = sanitize(level.dimension().location().toString()) + ".json";
 		return FMLPaths.CONFIGDIR.get()
 			.resolve(VillagerLinkDetector.CONFIG_DIR)
 			.resolve(serverDir)
@@ -513,7 +512,7 @@ public final class LinkStore {
 				r.pos().getX(),
 				r.pos().getY(),
 				r.pos().getZ(),
-				r.profession() != null ? r.profession().identifier().toString() : null,
+				r.profession() != null ? r.profession().location().toString() : null,
 				r.confidence().name(),
 				r.source().name(),
 				r.lastUpdatedMs(),
@@ -541,7 +540,7 @@ public final class LinkStore {
 				if (profession == null) {
 					return null;
 				}
-				Identifier profId = Identifier.tryParse(profession);
+				ResourceLocation profId = ResourceLocation.tryParse(profession);
 				if (profId == null) {
 					return null;
 				}

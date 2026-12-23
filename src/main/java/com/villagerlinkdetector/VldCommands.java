@@ -19,8 +19,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.phys.Vec3;
 
 public final class VldCommands {
@@ -30,7 +30,7 @@ public final class VldCommands {
 		List<String> list = new ArrayList<>();
 		list.add("all");
 		WorkstationIndex.PROFESSION_BLOCKS.keySet().stream()
-			.map(k -> k.identifier().getPath())
+			.map(k -> k.location().getPath())
 			.sorted()
 			.forEach(list::add);
 		FILTER_SUGGESTIONS = List.copyOf(list);
@@ -180,12 +180,12 @@ public final class VldCommands {
 
 		int nearbyBeds = 0;
 		for (LinkRecord bed : store.allBedLinks()) {
-			Entity owner = level.getEntity(bed.villagerUuid());
-			if (filter != null && (!(owner instanceof Villager v) || !filter.equals(LinkDetector.professionOf(v)))) {
+			Villager owner = LinkDetector.findVillager(level, bed.villagerUuid());
+			if (filter != null && (owner == null || !filter.equals(LinkDetector.professionOf(owner)))) {
 				continue;
 			}
 			boolean inRange = Vec3.atCenterOf(bed.pos()).distanceToSqr(center) <= r2
-				|| (owner instanceof Villager v && v.position().distanceToSqr(center) <= r2);
+				|| (owner != null && owner.position().distanceToSqr(center) <= r2);
 			if (inRange) {
 				nearbyBeds++;
 			}
@@ -224,7 +224,7 @@ public final class VldCommands {
 			return 1;
 		}
 		for (ResourceKey<VillagerProfession> key : WorkstationIndex.PROFESSION_BLOCKS.keySet()) {
-			if (key.identifier().getPath().equals(arg)) {
+			if (key.location().getPath().equals(arg)) {
 				cfg.professionFilter = key;
 				src.sendSuccess(() -> Component.translatable("vld.cmd.filter_set", WorkstationIndex.professionName(key)), false);
 				return 1;

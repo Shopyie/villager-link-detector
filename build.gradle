@@ -11,13 +11,11 @@ base {
 
 java {
 	withSourcesJar()
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
+	toolchain.languageVersion = JavaLanguageVersion.of(21)
 }
 
 neoForge {
 	version = project.neoforge_version
-	accessTransformers.from(file("src/main/resources/META-INF/accesstransformer.cfg"))
 }
 
 processResources {
@@ -30,7 +28,7 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
+	it.options.release = 21
 }
 
 jar {
