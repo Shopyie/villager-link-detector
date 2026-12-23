@@ -16,7 +16,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import net.fabricmc.loader.api.FabricLoader;
+import net.neoforged.fml.loading.FMLPaths;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
@@ -472,9 +472,8 @@ public final class LinkStore {
 			return null;
 		}
 		String dimFile = sanitize(level.dimension().identifier().toString()) + ".json";
-		return FabricLoader.getInstance()
-			.getConfigDir()
-			.resolve(VillagerLinkDetector.MOD_ID)
+		return FMLPaths.CONFIGDIR.get()
+			.resolve(VillagerLinkDetector.CONFIG_DIR)
 			.resolve(serverDir)
 			.resolve(dimFile);
 	}

@@ -14,14 +14,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.oit.OitPipelineSet;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.Identifier;
@@ -99,15 +100,14 @@ public final class LinkRenderer {
 		this.cfg = cfg;
 	}
 
-	public void extract(LevelExtractionContext ctx) {
+	public void extract(ClientLevel level, DeltaTracker deltaTracker) {
 		Minecraft mc = Minecraft.getInstance();
-		ClientLevel level = ctx.level();
 		if (!VillagerLinkDetector.overlayEnabled || level == null || mc.player == null) {
 			snapshot = Snapshot.EMPTY;
 			return;
 		}
 
-		float pt = ctx.deltaTracker().getGameTimeDeltaPartialTick(false);
+		float pt = deltaTracker.getGameTimeDeltaPartialTick(false);
 		List<Line> lines = new ArrayList<>();
 		List<Box> boxes = new ArrayList<>();
 
@@ -136,14 +136,14 @@ public final class LinkRenderer {
 			: new Snapshot(List.copyOf(lines), List.copyOf(boxes));
 	}
 
-	public void collectSubmits(LevelRenderContext ctx) {
+	public void collectSubmits(LevelRenderState levelState, SubmitNodeCollector collector, PoseStack poseStack) {
 		Snapshot snap = snapshot;
 		if (snap.lines().isEmpty() && snap.boxes().isEmpty()) {
 			return;
 		}
 
-		Vec3 cam = ctx.levelState().cameraRenderState.pos;
-		ctx.submitNodeCollector().submitCustomGeometry(ctx.poseStack(), LINES_RENDER_TYPE, (pose, buf) -> {
+		Vec3 cam = levelState.cameraRenderState.pos;
+		collector.submitCustomGeometry(poseStack, LINES_RENDER_TYPE, (pose, buf) -> {
 			Vector3f normal = new Vector3f();
 			for (Line line : snap.lines()) {
 				emitSegment(

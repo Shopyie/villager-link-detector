@@ -1,0 +1,32 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/Shopyie/villager-link-detector/issues"
+
+[[mods]]
+modId = "villager_link_detector"
+version = "${version}"
+displayName = "Villager Link Detector"
+authors = "Shopyie"
+logoFile = "assets/villager_link_detector/icon.png"
+displayURL = "https://github.com/Shopyie/villager-link-detector"
+description = '''
+Client-side 3D detector and visualizer for villager workstation and bed links. Works on vanilla servers without a server-side mod.
+'''
+
+[[mixins]]
+config = "villager_link_detector.mixins.json"
+
+[[dependencies.villager_link_detector]]
+modId = "neoforge"
+type = "required"
+versionRange = "[26.3,26.4)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.villager_link_detector]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.3,26.4)"
+ordering = "NONE"
+side = "CLIENT"

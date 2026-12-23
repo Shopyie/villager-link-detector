@@ -1,17 +1,6 @@
 package com.villagerlinkdetector;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -27,11 +16,30 @@ import net.minecraft.world.level.block.AbstractBedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public final class VillagerLinkDetector implements ClientModInitializer {
-	public static final String MOD_ID = "villager-link-detector";
+@Mod(value = VillagerLinkDetector.MOD_ID, dist = Dist.CLIENT)
+public final class VillagerLinkDetector {
+	public static final String MOD_ID = "villager_link_detector";
+	public static final String CONFIG_DIR = "villager-link-detector";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 	public static final ModConfig CONFIG = new ModConfig();
 
@@ -56,30 +64,30 @@ public final class VillagerLinkDetector implements ClientModInitializer {
 		}
 	}
 
-	private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(
-		Identifier.fromNamespaceAndPath(MOD_ID, "main")
+	private static final KeyMapping.Category KEY_CATEGORY = new KeyMapping.Category(
+		Identifier.fromNamespaceAndPath(CONFIG_DIR, "main")
 	);
 
-	private static final KeyMapping TOGGLE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+	private static final KeyMapping TOGGLE_KEY = new KeyMapping(
 		"key.villager-link-detector.toggle",
 		InputConstants.Type.KEYBOARD,
 		InputConstants.KEY_V,
 		KEY_CATEGORY
-	));
+	);
 
-	private static final KeyMapping MODE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+	private static final KeyMapping MODE_KEY = new KeyMapping(
 		"key.villager-link-detector.mode",
 		InputConstants.Type.KEYBOARD,
 		InputConstants.KEY_B,
 		KEY_CATEGORY
-	));
+	);
 
-	private static final KeyMapping CLEAR_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+	private static final KeyMapping CLEAR_KEY = new KeyMapping(
 		"key.villager-link-detector.clear",
 		InputConstants.Type.KEYBOARD,
 		InputConstants.KEY_N,
 		KEY_CATEGORY
-	));
+	);
 
 	private static final WorkstationIndex INDEX = new WorkstationIndex();
 	private static final LinkStore STORE = new LinkStore();
@@ -94,60 +102,71 @@ public final class VillagerLinkDetector implements ClientModInitializer {
 	private static ClientLevel activeLevel;
 	private static ResourceKey<Level> activeDim;
 
-	@Override
-	public void onInitializeClient() {
+	public VillagerLinkDetector(IEventBus modBus, ModContainer container) {
 		CONFIG.load();
 
-		ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) ->
-			VldCommands.register(dispatcher, INDEX, STORE, CONFIG)
+		container.registerExtensionPoint(IConfigScreenFactory.class, (c, parent) -> new ConfigScreen(parent, CONFIG));
+
+		modBus.addListener(RegisterKeyMappingsEvent.class, e -> {
+			e.registerCategory(KEY_CATEGORY);
+			e.register(TOGGLE_KEY);
+			e.register(MODE_KEY);
+			e.register(CLEAR_KEY);
+		});
+
+		modBus.addListener(RegisterGuiLayersEvent.class, e ->
+			e.registerAbove(VanillaGuiLayers.CROSSHAIR, Identifier.fromNamespaceAndPath(MOD_ID, "hud"), HUD)
 		);
 
-		ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
-			ensureContext(Minecraft.getInstance(), level);
-			INDEX.onChunkLoad(chunk);
-		});
-		ClientChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
-			if (level == activeLevel) {
-				INDEX.onChunkUnload(chunk.getPos());
-			}
-		});
-
-		ClientEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-			ensureContext(Minecraft.getInstance(), level);
-			DETECTOR.onEntityLoad(entity);
-		});
-		ClientEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
-			if (level == activeLevel) {
-				DETECTOR.onEntityUnload(entity);
-			}
-		});
-
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> resetContext(mc));
-
-		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-			if (openConfigNextTick) {
-				openConfigNextTick = false;
-				mc.gui.setScreen(new ConfigScreen(null, CONFIG));
-			}
-			if (mc.level == null) {
-				if (activeLevel != null) {
-					resetContext(mc);
-				}
-				return;
-			}
-			ensureContext(mc, mc.level);
-			handleKeys(mc);
-			DETECTOR.tick(mc.level);
-			STORE.tickSave();
-		});
-
-		LevelExtractionEvents.END_EXTRACTION.register(RENDERER::extract);
-		LevelRenderEvents.COLLECT_SUBMITS.register(RENDERER::collectSubmits);
-		HudElementRegistry.attachElementAfter(
-			VanillaHudElements.CROSSHAIR,
-			Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
-			HUD
+		IEventBus bus = NeoForge.EVENT_BUS;
+		bus.addListener(RegisterClientCommandsEvent.class, e ->
+			VldCommands.register(e.getDispatcher(), INDEX, STORE, CONFIG)
 		);
+		bus.addListener(ChunkEvent.Load.class, e -> {
+			if (e.getLevel() instanceof ClientLevel level) {
+				ensureContext(Minecraft.getInstance(), level);
+				INDEX.onChunkLoad(e.getChunk());
+			}
+		});
+		bus.addListener(ChunkEvent.Unload.class, e -> {
+			if (e.getLevel() == activeLevel) {
+				INDEX.onChunkUnload(e.getChunk().getPos());
+			}
+		});
+		bus.addListener(EntityJoinLevelEvent.class, e -> {
+			if (e.getLevel() instanceof ClientLevel level) {
+				ensureContext(Minecraft.getInstance(), level);
+				DETECTOR.onEntityLoad(e.getEntity());
+			}
+		});
+		bus.addListener(EntityLeaveLevelEvent.class, e -> {
+			if (e.getLevel() == activeLevel) {
+				DETECTOR.onEntityUnload(e.getEntity());
+			}
+		});
+		bus.addListener(ClientPlayerNetworkEvent.LoggingOut.class, e -> resetContext(Minecraft.getInstance()));
+		bus.addListener(ClientTickEvent.Post.class, e -> onEndTick(Minecraft.getInstance()));
+		bus.addListener(ExtractLevelRenderStateEvent.class, e -> RENDERER.extract(e.getLevel(), e.getDeltaTracker()));
+		bus.addListener(SubmitCustomGeometryEvent.class, e ->
+			RENDERER.collectSubmits(e.getLevelRenderState(), e.getSubmitNodeCollector(), e.getPoseStack())
+		);
+	}
+
+	private static void onEndTick(Minecraft mc) {
+		if (openConfigNextTick) {
+			openConfigNextTick = false;
+			mc.gui.setScreen(new ConfigScreen(null, CONFIG));
+		}
+		if (mc.level == null) {
+			if (activeLevel != null) {
+				resetContext(mc);
+			}
+			return;
+		}
+		ensureContext(mc, mc.level);
+		handleKeys(mc);
+		DETECTOR.tick(mc.level);
+		STORE.tickSave();
 	}
 
 	public static void requestOpenConfig() {

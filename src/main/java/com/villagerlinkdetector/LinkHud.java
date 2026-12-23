@@ -6,8 +6,6 @@ import com.villagerlinkdetector.LinkStore.Source;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -23,8 +21,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.gui.GuiLayer;
 
-public final class LinkHud implements HudElement {
+public final class LinkHud implements GuiLayer {
 	private static final int BG_COLOR = 0xAA10141A;
 	private static final int BORDER_COLOR = 0xFF445566;
 	private static final int TEXT_COLOR = 0xFFFFFFFF;
@@ -47,7 +46,7 @@ public final class LinkHud implements HudElement {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor extractor, DeltaTracker deltaTracker) {
+	public void render(GuiGraphicsExtractor extractor, net.minecraft.client.DeltaTracker deltaTracker) {
 		if (!VillagerLinkDetector.overlayEnabled) {
 			return;
 		}
