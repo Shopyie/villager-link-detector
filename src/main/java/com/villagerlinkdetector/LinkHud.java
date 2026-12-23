@@ -21,9 +21,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.gui.GuiLayer;
+import net.neoforged.neoforge.client.gui.HudLayer;
 
-public final class LinkHud implements GuiLayer {
+public final class LinkHud implements HudLayer {
 	private static final int BG_COLOR = 0xAA10141A;
 	private static final int BORDER_COLOR = 0xFF445566;
 	private static final int TEXT_COLOR = 0xFFFFFFFF;
@@ -46,7 +46,7 @@ public final class LinkHud implements GuiLayer {
 	}
 
 	@Override
-	public void render(GuiGraphicsExtractor extractor, net.minecraft.client.DeltaTracker deltaTracker) {
+	public void render(GuiGraphicsExtractor extractor) {
 		if (!VillagerLinkDetector.overlayEnabled) {
 			return;
 		}

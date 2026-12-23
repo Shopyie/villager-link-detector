@@ -4,7 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.villagerlinkdetector.LinkDetector.HijackHighlight;
 import com.villagerlinkdetector.LinkStore.Confidence;
 import com.villagerlinkdetector.LinkStore.LinkRecord;
@@ -12,20 +13,18 @@ import com.villagerlinkdetector.VillagerLinkDetector.DisplayMode;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.oit.OitPipelineSet;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.variant.LineRenderPipelineVariant;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -55,25 +54,16 @@ public final class LinkRenderer {
 	private static final int RGB_SOUND_RING = 0x55EEFF;
 	private static final int RGB_SCAN_RING = 0xFFBB33;
 
-	private static final RenderPipeline LINES_PIPELINE = RenderPipelines.register(
-		RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
-			.withLocation(Identifier.fromNamespaceAndPath(VillagerLinkDetector.MOD_ID, "pipeline/lines_through_walls"))
-			.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-			.withDepthStencilState(Optional.empty())
-			.build()
-	);
-
-	// OIT transparency mode dispatches blended CustomGeometry submits to drawFromBufferOit.
-	private static final OitPipelineSet OIT_LINES_PIPELINE = RenderPipelines.register(
-		OitPipelineSet.builder("vld_lines_through_walls", RenderPipeline.builder(RenderPipelines.OIT_LINES_SNIPPET))
-			.withoutDepthTest()
-			.build()
+	private static final LineRenderPipelineVariant THROUGH_WALLS_VARIANT = new LineRenderPipelineVariant(
+		"vld_lines_through_walls",
+		new ColorTargetState(BlendFunction.TRANSLUCENT),
+		new DepthStencilState(CompareOp.ALWAYS_PASS, false),
+		true
 	);
 
 	private static final RenderType LINES_RENDER_TYPE = RenderType.create(
 		"vld_lines_through_walls",
-		RenderSetup.builder(LINES_PIPELINE)
-			.setOitPipelines(OIT_LINES_PIPELINE)
+		RenderSetup.builder(oitStage -> RenderPipelines.lines(new RenderPipelines.LinesParameters(THROUGH_WALLS_VARIANT, oitStage)))
 			.createRenderSetup()
 	);
 

@@ -17,7 +17,6 @@ java {
 
 neoForge {
 	version = project.neoforge_version
-	accessTransformers.from(file("src/main/resources/META-INF/accesstransformer.cfg"))
 }
 
 processResources {

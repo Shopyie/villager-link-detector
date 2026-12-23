@@ -24,11 +24,11 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.client.gui.VanillaHudLayers;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
@@ -114,8 +114,8 @@ public final class VillagerLinkDetector {
 			e.register(CLEAR_KEY);
 		});
 
-		modBus.addListener(RegisterGuiLayersEvent.class, e ->
-			e.registerAbove(VanillaGuiLayers.CROSSHAIR, Identifier.fromNamespaceAndPath(MOD_ID, "hud"), HUD)
+		modBus.addListener(RegisterHudLayersEvent.class, e ->
+			e.registerAbove(VanillaHudLayers.CROSSHAIR, Identifier.fromNamespaceAndPath(MOD_ID, "hud"), HUD)
 		);
 
 		IEventBus bus = NeoForge.EVENT_BUS;

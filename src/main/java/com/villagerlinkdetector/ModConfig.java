@@ -10,7 +10,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.util.Mth;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.neoforged.fml.loading.FMLPaths;
@@ -63,16 +62,16 @@ public final class ModConfig {
 			if (loaded == null) {
 				return;
 			}
-			nearbyRadius = Mth.clamp(loaded.nearbyRadius, 16, 128);
+			nearbyRadius = Math.clamp(loaded.nearbyRadius, 16, 128);
 			showWorkstations = loaded.showWorkstations;
 			showBeds = loaded.showBeds;
 			showHijackAlerts = loaded.showHijackAlerts;
 			showSoundRange = loaded.showSoundRange;
 			showScanRange = loaded.showScanRange;
-			lineWidth = Mth.clamp(loaded.lineWidth, 1.0F, 5.0F);
-			lineAlpha = Mth.clamp(loaded.lineAlpha, 0.20F, 1.00F);
+			lineWidth = Math.clamp(loaded.lineWidth, 1.0F, 5.0F);
+			lineAlpha = Math.clamp(loaded.lineAlpha, 0.20F, 1.00F);
 			hudPosition = loaded.hudPosition != null ? loaded.hudPosition : HudPosition.CROSSHAIR;
-			staleWorkMinutes = Mth.clamp(loaded.staleWorkMinutes, 5, 120);
+			staleWorkMinutes = Math.clamp(loaded.staleWorkMinutes, 5, 120);
 		} catch (IOException | JsonParseException e) {
 			VillagerLinkDetector.LOGGER.warn("Failed to load config from {}", path, e);
 		}
