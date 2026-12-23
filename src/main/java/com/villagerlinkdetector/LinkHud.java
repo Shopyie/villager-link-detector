@@ -16,7 +16,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.level.block.AbstractBedBlock;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -126,7 +126,7 @@ public final class LinkHud implements GuiLayer {
 				if (cfg.professionFilter != null && !cfg.professionFilter.equals(WorkstationIndex.professionForBlock(state.getBlock()))) return List.of();
 				return buildWorkstationLines(level, pos.immutable(), state);
 			}
-			if (cfg.showBeds && state.getBlock() instanceof AbstractBedBlock) {
+			if (cfg.showBeds && state.getBlock() instanceof BedBlock) {
 				BlockPos headPos = WorkstationIndex.resolveBedHeadPos(level, pos, state);
 				if (headPos != null) {
 					return buildBedLines(level, headPos);

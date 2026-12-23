@@ -2,9 +2,9 @@ package com.villagerlinkdetector;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.villagerlinkdetector.LinkDetector.HijackHighlight;
 import com.villagerlinkdetector.LinkStore.Confidence;
 import com.villagerlinkdetector.LinkStore.LinkRecord;
@@ -19,7 +19,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.oit.OitPipelineSet;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
@@ -30,7 +29,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.level.block.AbstractBedBlock;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -63,18 +62,9 @@ public final class LinkRenderer {
 			.build()
 	);
 
-	// OIT transparency mode dispatches blended CustomGeometry submits to drawFromBufferOit.
-	private static final OitPipelineSet OIT_LINES_PIPELINE = RenderPipelines.register(
-		OitPipelineSet.builder("vld_lines_through_walls", RenderPipeline.builder(RenderPipelines.OIT_LINES_SNIPPET))
-			.withoutDepthTest()
-			.build()
-	);
-
 	private static final RenderType LINES_RENDER_TYPE = RenderType.create(
 		"vld_lines_through_walls",
-		RenderSetup.builder(LINES_PIPELINE)
-			.setOitPipelines(OIT_LINES_PIPELINE)
-			.createRenderSetup()
+		RenderSetup.builder(LINES_PIPELINE).createRenderSetup()
 	);
 
 	private record Line(double x1, double y1, double z1, double x2, double y2, double z2, int argb, float width) {
@@ -433,7 +423,7 @@ public final class LinkRenderer {
 			return cfg.showWorkstations && matchesFilter(WorkstationIndex.professionForBlock(state.getBlock()))
 				? pos.immutable() : null;
 		}
-		if (state.getBlock() instanceof AbstractBedBlock) {
+		if (state.getBlock() instanceof BedBlock) {
 			if (!cfg.showBeds) return null;
 			BlockPos head = WorkstationIndex.resolveBedHeadPos(level, pos, state);
 			if (head == null || cfg.professionFilter == null) return head;
