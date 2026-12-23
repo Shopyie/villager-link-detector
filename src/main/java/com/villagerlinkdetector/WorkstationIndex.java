@@ -16,7 +16,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.AbstractBedBlock;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -107,20 +107,20 @@ public final class WorkstationIndex {
 	}
 
 	public static boolean isBedHead(BlockState state) {
-		return state.getBlock() instanceof AbstractBedBlock && state.getValue(AbstractBedBlock.PART) == BedPart.HEAD;
+		return state.getBlock() instanceof BedBlock && state.getValue(BedBlock.PART) == BedPart.HEAD;
 	}
 
 	public static BlockPos resolveBedHeadPos(ClientLevel level, BlockPos pos, BlockState state) {
-		if (!(state.getBlock() instanceof AbstractBedBlock)) {
+		if (!(state.getBlock() instanceof BedBlock)) {
 			return null;
 		}
-		if (state.getValue(AbstractBedBlock.PART) == BedPart.HEAD) {
+		if (state.getValue(BedBlock.PART) == BedPart.HEAD) {
 			return pos.immutable();
 		}
-		BlockPos headPos = pos.relative(AbstractBedBlock.getConnectedDirection(state));
+		BlockPos headPos = pos.relative(BedBlock.getConnectedDirection(state));
 		if (level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(headPos.getX()), SectionPos.blockToSectionCoord(headPos.getZ()))) {
 			BlockState headState = level.getBlockState(headPos);
-			if (!isBedHead(headState) || !headPos.relative(AbstractBedBlock.getConnectedDirection(headState)).equals(pos)) {
+			if (!isBedHead(headState) || !headPos.relative(BedBlock.getConnectedDirection(headState)).equals(pos)) {
 				return null;
 			}
 		}

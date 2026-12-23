@@ -23,7 +23,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.AbstractBedBlock;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -62,21 +62,21 @@ public final class VillagerLinkDetector implements ClientModInitializer {
 
 	private static final KeyMapping TOGGLE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 		"key.villager-link-detector.toggle",
-		InputConstants.Type.KEYBOARD,
+		InputConstants.Type.KEYSYM,
 		InputConstants.KEY_V,
 		KEY_CATEGORY
 	));
 
 	private static final KeyMapping MODE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 		"key.villager-link-detector.mode",
-		InputConstants.Type.KEYBOARD,
+		InputConstants.Type.KEYSYM,
 		InputConstants.KEY_B,
 		KEY_CATEGORY
 	));
 
 	private static final KeyMapping CLEAR_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 		"key.villager-link-detector.clear",
-		InputConstants.Type.KEYBOARD,
+		InputConstants.Type.KEYSYM,
 		InputConstants.KEY_N,
 		KEY_CATEGORY
 	));
@@ -235,7 +235,7 @@ public final class VillagerLinkDetector implements ClientModInitializer {
 		if (mc.hitResult instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK && mc.level != null) {
 			BlockPos pos = bhr.getBlockPos();
 			BlockState state = mc.level.getBlockState(pos);
-			if (state.getBlock() instanceof AbstractBedBlock) {
+			if (state.getBlock() instanceof BedBlock) {
 				BlockPos head = WorkstationIndex.resolveBedHeadPos(mc.level, pos, state);
 				return head != null ? STORE.clearAtPos(head) : 0;
 			}
