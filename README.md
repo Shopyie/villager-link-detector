@@ -6,6 +6,17 @@ Client-side Fabric mod for **Minecraft 26.3** that reconstructs and visualizes v
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 - **License:** [MIT](LICENSE)
 
+## Supported Versions & Loaders
+
+| Minecraft | Fabric Branch | NeoForge Branch |
+| --- | --- | --- |
+| `26.4.1` | [`fabric-26.4`](../../tree/fabric-26.4) (`1.0.0+26.4.1`) | [`neoforge-26.4`](../../tree/neoforge-26.4) (`1.0.0+26.4.1-neoforge`) |
+| `26.3` | [`main`](../../tree/main) (`1.0.0+26.3`) | [`neoforge-26.3`](../../tree/neoforge-26.3) (`1.0.0+26.3-neoforge`) |
+| `26.2` | [`fabric-26.2`](../../tree/fabric-26.2) (`1.0.0+26.2`) | [`neoforge-26.2`](../../tree/neoforge-26.2) (`1.0.0+26.2-neoforge`) |
+| `1.21.1` | [`fabric-1.21.1`](../../tree/fabric-1.21.1) (`1.0.0+1.21.1`) | [`neoforge-1.21.1`](../../tree/neoforge-1.21.1) (`1.0.0+1.21.1-neoforge`) |
+
+> Note: `26.4.1` NeoForge targets the `26.4.1-beta` release (`26.4.1.5-beta`).
+
 ## Features
 
 - **3D Through-Wall Link Rendering** — Translucent lines from villager eyes to linked workstations and beds, rendered cleanly even behind blocks:
