@@ -6,6 +6,8 @@ Client-side Fabric mod for **Minecraft 26.3** that reconstructs and visualizes v
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 - **License:** [MIT](LICENSE)
 
+![Confirmed Link & Hover HUD](docs/link_hud.jpg)
+
 ## Supported Versions & Loaders
 
 | Minecraft | Fabric Branch | NeoForge Branch |
@@ -33,6 +35,8 @@ Client-side Fabric mod for **Minecraft 26.3** that reconstructs and visualizes v
 - **Per-World & Per-Dimension Persistence** — Saves links as JSON under `config/villager-link-detector/<server>/<dimension>.json` (supports singleplayer including non-ASCII world names, multiplayer, and Realms).
 - **In-Game Settings GUI & Mod Menu** — Configure toggles, radius, line width/opacity, HUD corner, and profession filter via `/vld config` or Mod Menu.
 - **Bilingual Localization** — Full English (`en_us`) and Russian (`ru_ru`) translations.
+
+![Workstation Claim & Hijack Alerts](docs/hijack_alerts.jpg)
 
 ## How Detection Works (Vanilla Limitations)
 
