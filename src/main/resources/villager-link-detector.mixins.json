@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "com.villagerlinkdetector.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ClientLevelMixin",
+    "ClientPacketListenerMixin",
+    "VillagerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
