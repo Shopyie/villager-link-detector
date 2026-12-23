@@ -8,7 +8,7 @@ import com.villagerlinkdetector.LinkStore.LinkRecord;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -18,8 +18,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.phys.Vec3;
 
 public final class VldCommands {
@@ -29,7 +29,7 @@ public final class VldCommands {
 		List<String> list = new ArrayList<>();
 		list.add("all");
 		WorkstationIndex.PROFESSION_BLOCKS.keySet().stream()
-			.map(k -> k.identifier().getPath())
+			.map(k -> k.location().getPath())
 			.sorted()
 			.forEach(list::add);
 		FILTER_SUGGESTIONS = List.copyOf(list);
@@ -44,40 +44,40 @@ public final class VldCommands {
 		LinkStore store,
 		ModConfig cfg
 	) {
-		dispatcher.register(ClientCommands.literal("vld")
+		dispatcher.register(ClientCommandManager.literal("vld")
 			.executes(ctx -> {
 				ctx.getSource().sendFeedback(Component.translatable("vld.cmd.help"));
 				return 1;
 			})
-			.then(ClientCommands.literal("stats")
+			.then(ClientCommandManager.literal("stats")
 				.executes(ctx -> executeStats(ctx.getSource(), index, store, cfg)))
-			.then(ClientCommands.literal("clear")
-				.then(ClientCommands.literal("probable")
+			.then(ClientCommandManager.literal("clear")
+				.then(ClientCommandManager.literal("probable")
 					.executes(ctx -> {
 						int n = store.clearProbable();
 						ctx.getSource().sendFeedback(Component.translatable("vld.cmd.clear_probable", n));
 						return n;
 					}))
-				.then(ClientCommands.literal("all")
+				.then(ClientCommandManager.literal("all")
 					.executes(ctx -> {
 						int n = store.clearAll();
 						ctx.getSource().sendFeedback(Component.translatable("vld.cmd.clear_all", n));
 						return n;
 					}))
-				.then(ClientCommands.literal("radius")
-					.then(ClientCommands.argument("blocks", IntegerArgumentType.integer(1, 128))
+				.then(ClientCommandManager.literal("radius")
+					.then(ClientCommandManager.argument("blocks", IntegerArgumentType.integer(1, 128))
 						.executes(ctx -> {
 							int r = IntegerArgumentType.getInteger(ctx, "blocks");
 							FabricClientCommandSource src = ctx.getSource();
-							int n = store.clearInRadius(src.getPosition(), r, src.getLevel());
+							int n = store.clearInRadius(src.getPosition(), r, src.getWorld());
 							src.sendFeedback(Component.translatable("vld.msg.cleared_radius", r, n));
 							return n;
 						}))))
-			.then(ClientCommands.literal("filter")
-				.then(ClientCommands.argument("profession", StringArgumentType.word())
+			.then(ClientCommandManager.literal("filter")
+				.then(ClientCommandManager.argument("profession", StringArgumentType.word())
 					.suggests((ctx, builder) -> SharedSuggestionProvider.suggest(FILTER_SUGGESTIONS, builder))
 					.executes(ctx -> executeFilter(ctx.getSource(), cfg, StringArgumentType.getString(ctx, "profession")))))
-			.then(ClientCommands.literal("beds")
+			.then(ClientCommandManager.literal("beds")
 				.executes(ctx -> {
 					cfg.showBeds = !cfg.showBeds;
 					cfg.save();
@@ -85,7 +85,7 @@ public final class VldCommands {
 						"vld.cmd.beds", Component.translatable(cfg.showBeds ? "vld.state.on" : "vld.state.off")));
 					return 1;
 				}))
-			.then(ClientCommands.literal("stations")
+			.then(ClientCommandManager.literal("stations")
 				.executes(ctx -> {
 					cfg.showWorkstations = !cfg.showWorkstations;
 					cfg.save();
@@ -93,8 +93,8 @@ public final class VldCommands {
 						"vld.cmd.stations", Component.translatable(cfg.showWorkstations ? "vld.state.on" : "vld.state.off")));
 					return 1;
 				}))
-			.then(ClientCommands.literal("range")
-				.then(ClientCommands.literal("sound")
+			.then(ClientCommandManager.literal("range")
+				.then(ClientCommandManager.literal("sound")
 					.executes(ctx -> {
 						cfg.showSoundRange = !cfg.showSoundRange;
 						cfg.save();
@@ -102,7 +102,7 @@ public final class VldCommands {
 							"vld.cmd.range_sound", Component.translatable(cfg.showSoundRange ? "vld.state.on" : "vld.state.off")));
 						return 1;
 					}))
-				.then(ClientCommands.literal("scan")
+				.then(ClientCommandManager.literal("scan")
 					.executes(ctx -> {
 						cfg.showScanRange = !cfg.showScanRange;
 						cfg.save();
@@ -110,7 +110,7 @@ public final class VldCommands {
 							"vld.cmd.range_scan", Component.translatable(cfg.showScanRange ? "vld.state.on" : "vld.state.off")));
 						return 1;
 					})))
-			.then(ClientCommands.literal("config")
+			.then(ClientCommandManager.literal("config")
 				.executes(ctx -> {
 					VillagerLinkDetector.requestOpenConfig();
 					return 1;
@@ -124,7 +124,7 @@ public final class VldCommands {
 		LinkStore store,
 		ModConfig cfg
 	) {
-		ClientLevel level = src.getLevel();
+		ClientLevel level = src.getWorld();
 		LocalPlayer player = src.getPlayer();
 		if (level == null || player == null) {
 			return 0;
@@ -178,12 +178,12 @@ public final class VldCommands {
 
 		int nearbyBeds = 0;
 		for (LinkRecord bed : store.allBedLinks()) {
-			Entity owner = level.getEntity(bed.villagerUuid());
-			if (filter != null && (!(owner instanceof Villager v) || !filter.equals(LinkDetector.professionOf(v)))) {
+			Villager owner = LinkDetector.findVillager(level, bed.villagerUuid());
+			if (filter != null && (owner == null || !filter.equals(LinkDetector.professionOf(owner)))) {
 				continue;
 			}
 			boolean inRange = Vec3.atCenterOf(bed.pos()).distanceToSqr(center) <= r2
-				|| (owner instanceof Villager v && v.position().distanceToSqr(center) <= r2);
+				|| (owner != null && owner.position().distanceToSqr(center) <= r2);
 			if (inRange) {
 				nearbyBeds++;
 			}
@@ -214,7 +214,7 @@ public final class VldCommands {
 			return 1;
 		}
 		for (ResourceKey<VillagerProfession> key : WorkstationIndex.PROFESSION_BLOCKS.keySet()) {
-			if (key.identifier().getPath().equals(arg)) {
+			if (key.location().getPath().equals(arg)) {
 				cfg.professionFilter = key;
 				src.sendFeedback(Component.translatable("vld.cmd.filter_set", WorkstationIndex.professionName(key)));
 				return 1;

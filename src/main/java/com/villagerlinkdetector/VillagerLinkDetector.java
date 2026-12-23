@@ -6,24 +6,22 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.AbstractBedBlock;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -56,27 +54,25 @@ public final class VillagerLinkDetector implements ClientModInitializer {
 		}
 	}
 
-	private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(
-		Identifier.fromNamespaceAndPath(MOD_ID, "main")
-	);
+	private static final String KEY_CATEGORY = "key.category.villager-link-detector.main";
 
-	private static final KeyMapping TOGGLE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+	private static final KeyMapping TOGGLE_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 		"key.villager-link-detector.toggle",
-		InputConstants.Type.KEYBOARD,
+		InputConstants.Type.KEYSYM,
 		InputConstants.KEY_V,
 		KEY_CATEGORY
 	));
 
-	private static final KeyMapping MODE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+	private static final KeyMapping MODE_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 		"key.villager-link-detector.mode",
-		InputConstants.Type.KEYBOARD,
+		InputConstants.Type.KEYSYM,
 		InputConstants.KEY_B,
 		KEY_CATEGORY
 	));
 
-	private static final KeyMapping CLEAR_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+	private static final KeyMapping CLEAR_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 		"key.villager-link-detector.clear",
-		InputConstants.Type.KEYBOARD,
+		InputConstants.Type.KEYSYM,
 		InputConstants.KEY_N,
 		KEY_CATEGORY
 	));
@@ -127,7 +123,7 @@ public final class VillagerLinkDetector implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			if (openConfigNextTick) {
 				openConfigNextTick = false;
-				mc.gui.setScreen(new ConfigScreen(null, CONFIG));
+				mc.setScreen(new ConfigScreen(null, CONFIG));
 			}
 			if (mc.level == null) {
 				if (activeLevel != null) {
@@ -141,13 +137,8 @@ public final class VillagerLinkDetector implements ClientModInitializer {
 			STORE.tickSave();
 		});
 
-		LevelExtractionEvents.END_EXTRACTION.register(RENDERER::extract);
-		LevelRenderEvents.COLLECT_SUBMITS.register(RENDERER::collectSubmits);
-		HudElementRegistry.attachElementAfter(
-			VanillaHudElements.CROSSHAIR,
-			Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
-			HUD
-		);
+		WorldRenderEvents.LAST.register(RENDERER::render);
+		HudRenderCallback.EVENT.register(HUD);
 	}
 
 	public static void requestOpenConfig() {
@@ -214,7 +205,7 @@ public final class VillagerLinkDetector implements ClientModInitializer {
 			if (mc.player == null || mc.level == null) {
 				continue;
 			}
-			if (mc.hasShiftDown()) {
+			if (Screen.hasShiftDown()) {
 				int count = STORE.clearInRadius(mc.player.position(), 16.0, mc.level);
 				notifyPlayer(mc, Component.translatable("vld.msg.cleared_radius", 16, count));
 				continue;
@@ -235,7 +226,7 @@ public final class VillagerLinkDetector implements ClientModInitializer {
 		if (mc.hitResult instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK && mc.level != null) {
 			BlockPos pos = bhr.getBlockPos();
 			BlockState state = mc.level.getBlockState(pos);
-			if (state.getBlock() instanceof AbstractBedBlock) {
+			if (state.getBlock() instanceof BedBlock) {
 				BlockPos head = WorkstationIndex.resolveBedHeadPos(mc.level, pos, state);
 				return head != null ? STORE.clearAtPos(head) : 0;
 			}
@@ -246,7 +237,7 @@ public final class VillagerLinkDetector implements ClientModInitializer {
 
 	private static void notifyPlayer(Minecraft mc, Component message) {
 		if (mc.player != null) {
-			mc.player.sendOverlayMessage(message);
+			mc.player.displayClientMessage(message, true);
 		}
 	}
 }

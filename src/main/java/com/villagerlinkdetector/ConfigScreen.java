@@ -6,14 +6,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleFunction;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerProfession;
 
 public final class ConfigScreen extends Screen {
 	private static final List<ResourceKey<VillagerProfession>> FILTER_OPTIONS;
@@ -22,7 +22,7 @@ public final class ConfigScreen extends Screen {
 		List<ResourceKey<VillagerProfession>> list = new ArrayList<>();
 		list.add(null);
 		WorkstationIndex.PROFESSION_BLOCKS.keySet().stream()
-			.sorted(Comparator.comparing(k -> k.identifier().getPath()))
+			.sorted(Comparator.comparing(k -> k.location().getPath()))
 			.forEach(list::add);
 		FILTER_OPTIONS = List.copyOf(list);
 	}
@@ -121,16 +121,16 @@ public final class ConfigScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		super.extractRenderState(graphics, mouseX, mouseY, a);
-		graphics.centeredText(this.font, this.title, this.width / 2, 16, 0xFFFFFFFF);
+	public void render(GuiGraphics graphics, int mouseX, int mouseY, float a) {
+		super.render(graphics, mouseX, mouseY, a);
+		graphics.drawCenteredString(this.font, this.title, this.width / 2, 16, 0xFFFFFFFF);
 	}
 
 	@Override
 	public void onClose() {
 		cfg.save();
 		if (this.minecraft != null) {
-			this.minecraft.gui.setScreen(this.parent);
+			this.minecraft.setScreen(this.parent);
 		}
 	}
 

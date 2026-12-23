@@ -1,10 +1,9 @@
 package com.villagerlinkdetector;
 
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.villagerlinkdetector.LinkDetector.HijackHighlight;
 import com.villagerlinkdetector.LinkStore.Confidence;
 import com.villagerlinkdetector.LinkStore.LinkRecord;
@@ -12,24 +11,23 @@ import com.villagerlinkdetector.VillagerLinkDetector.DisplayMode;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
+import java.util.OptionalDouble;
 import java.util.Set;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import java.util.concurrent.ConcurrentHashMap;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.oit.OitPipelineSet;
-import net.minecraft.client.renderer.rendertype.RenderSetup;
-import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.level.block.AbstractBedBlock;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -54,27 +52,29 @@ public final class LinkRenderer {
 	private static final int RGB_SOUND_RING = 0x55EEFF;
 	private static final int RGB_SCAN_RING = 0xFFBB33;
 
-	private static final RenderPipeline LINES_PIPELINE = RenderPipelines.register(
-		RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
-			.withLocation(Identifier.fromNamespaceAndPath(VillagerLinkDetector.MOD_ID, "pipeline/lines_through_walls"))
-			.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-			.withDepthStencilState(Optional.empty())
-			.build()
-	);
+	private static final Map<Integer, RenderType> LINE_TYPES = new ConcurrentHashMap<>();
 
-	// OIT transparency mode dispatches blended CustomGeometry submits to drawFromBufferOit.
-	private static final OitPipelineSet OIT_LINES_PIPELINE = RenderPipelines.register(
-		OitPipelineSet.builder("vld_lines_through_walls", RenderPipeline.builder(RenderPipelines.OIT_LINES_SNIPPET))
-			.withoutDepthTest()
-			.build()
-	);
-
-	private static final RenderType LINES_RENDER_TYPE = RenderType.create(
-		"vld_lines_through_walls",
-		RenderSetup.builder(LINES_PIPELINE)
-			.setOitPipelines(OIT_LINES_PIPELINE)
-			.createRenderSetup()
-	);
+	private static RenderType lineType(float width) {
+		int key = Math.max(2, Math.min(14, Math.round(width * 2.0F)));
+		return LINE_TYPES.computeIfAbsent(key, k -> RenderType.create(
+			"vld_lines_through_walls_" + k,
+			DefaultVertexFormat.POSITION_COLOR_NORMAL,
+			VertexFormat.Mode.LINES,
+			1536,
+			false,
+			false,
+			RenderType.CompositeState.builder()
+				.setShaderState(RenderStateShard.RENDERTYPE_LINES_SHADER)
+				.setLineState(new RenderStateShard.LineStateShard(OptionalDouble.of(k * 0.5)))
+				.setLayeringState(RenderStateShard.VIEW_OFFSET_Z_LAYERING)
+				.setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+				.setOutputState(RenderStateShard.ITEM_ENTITY_TARGET)
+				.setWriteMaskState(RenderStateShard.COLOR_WRITE)
+				.setCullState(RenderStateShard.NO_CULL)
+				.setDepthTestState(RenderStateShard.NO_DEPTH_TEST)
+				.createCompositeState(false)
+		));
+	}
 
 	private record Line(double x1, double y1, double z1, double x2, double y2, double z2, int argb, float width) {
 	}
@@ -82,15 +82,10 @@ public final class LinkRenderer {
 	private record Box(double minX, double minY, double minZ, double maxX, double maxY, double maxZ, int argb, float width) {
 	}
 
-	private record Snapshot(List<Line> lines, List<Box> boxes) {
-		static final Snapshot EMPTY = new Snapshot(List.of(), List.of());
-	}
-
 	private final WorkstationIndex index;
 	private final LinkStore store;
 	private final LinkDetector detector;
 	private final ModConfig cfg;
-	private volatile Snapshot snapshot = Snapshot.EMPTY;
 
 	public LinkRenderer(WorkstationIndex index, LinkStore store, LinkDetector detector, ModConfig cfg) {
 		this.index = index;
@@ -99,15 +94,16 @@ public final class LinkRenderer {
 		this.cfg = cfg;
 	}
 
-	public void extract(LevelExtractionContext ctx) {
+	public void render(WorldRenderContext ctx) {
 		Minecraft mc = Minecraft.getInstance();
-		ClientLevel level = ctx.level();
-		if (!VillagerLinkDetector.overlayEnabled || level == null || mc.player == null) {
-			snapshot = Snapshot.EMPTY;
+		ClientLevel level = ctx.world();
+		MultiBufferSource consumers = ctx.consumers();
+		PoseStack poseStack = ctx.matrixStack();
+		if (!VillagerLinkDetector.overlayEnabled || level == null || mc.player == null || consumers == null || poseStack == null) {
 			return;
 		}
 
-		float pt = ctx.deltaTracker().getGameTimeDeltaPartialTick(false);
+		float pt = ctx.tickCounter().getGameTimeDeltaPartialTick(false);
 		List<Line> lines = new ArrayList<>();
 		List<Box> boxes = new ArrayList<>();
 
@@ -130,38 +126,31 @@ public final class LinkRenderer {
 
 		extractHijacks(level, pt, lines, boxes);
 		extractRings(playerPos, hoveredVillager, pt, lines);
-
-		snapshot = lines.isEmpty() && boxes.isEmpty()
-			? Snapshot.EMPTY
-			: new Snapshot(List.copyOf(lines), List.copyOf(boxes));
-	}
-
-	public void collectSubmits(LevelRenderContext ctx) {
-		Snapshot snap = snapshot;
-		if (snap.lines().isEmpty() && snap.boxes().isEmpty()) {
+		if (lines.isEmpty() && boxes.isEmpty()) {
 			return;
 		}
 
-		Vec3 cam = ctx.levelState().cameraRenderState.pos;
-		ctx.submitNodeCollector().submitCustomGeometry(ctx.poseStack(), LINES_RENDER_TYPE, (pose, buf) -> {
-			Vector3f normal = new Vector3f();
-			for (Line line : snap.lines()) {
-				emitSegment(
-					pose, buf, normal,
-					line.x1() - cam.x, line.y1() - cam.y, line.z1() - cam.z,
-					line.x2() - cam.x, line.y2() - cam.y, line.z2() - cam.z,
-					line.argb(), line.width()
-				);
-			}
-			for (Box box : snap.boxes()) {
-				emitBox(
-					pose, buf, normal,
-					box.minX() - cam.x, box.minY() - cam.y, box.minZ() - cam.z,
-					box.maxX() - cam.x, box.maxY() - cam.y, box.maxZ() - cam.z,
-					box.argb(), box.width()
-				);
-			}
-		});
+		Vec3 cam = ctx.camera().getPosition();
+		PoseStack.Pose pose = poseStack.last();
+		Vector3f normal = new Vector3f();
+		for (Line line : lines) {
+			VertexConsumer buf = consumers.getBuffer(lineType(line.width()));
+			emitSegment(
+				pose, buf, normal,
+				line.x1() - cam.x, line.y1() - cam.y, line.z1() - cam.z,
+				line.x2() - cam.x, line.y2() - cam.y, line.z2() - cam.z,
+				line.argb()
+			);
+		}
+		for (Box box : boxes) {
+			VertexConsumer buf = consumers.getBuffer(lineType(box.width()));
+			emitBox(
+				pose, buf, normal,
+				box.minX() - cam.x, box.minY() - cam.y, box.minZ() - cam.z,
+				box.maxX() - cam.x, box.maxY() - cam.y, box.maxZ() - cam.z,
+				box.argb()
+			);
+		}
 	}
 
 	private void extractTargetOnly(
@@ -207,15 +196,17 @@ public final class LinkRenderer {
 			if (firstJob == null) {
 				firstJob = rec;
 			}
-			if (level.getEntity(rec.villagerUuid()) instanceof Villager v) {
+			Villager v = LinkDetector.findVillager(level, rec.villagerUuid());
+			if (v != null) {
 				addVillagerLink(level, v, rec, false, pt, lines);
 				addEntityBox(v, pt, linkColor(level, rec, false), boxW, boxes);
 			}
 		}
 		LinkRecord bedLink = cfg.showBeds ? store.getBedLinkAt(hoveredBlock) : null;
-		if (bedLink != null && level.getEntity(bedLink.villagerUuid()) instanceof Villager v && matchesFilter(LinkDetector.professionOf(v))) {
-			addVillagerLink(level, v, bedLink, true, pt, lines);
-			addEntityBox(v, pt, linkColor(level, bedLink, true), boxW, boxes);
+		Villager bedOwner = bedLink != null ? LinkDetector.findVillager(level, bedLink.villagerUuid()) : null;
+		if (bedOwner != null && matchesFilter(LinkDetector.professionOf(bedOwner))) {
+			addVillagerLink(level, bedOwner, bedLink, true, pt, lines);
+			addEntityBox(bedOwner, pt, linkColor(level, bedLink, true), boxW, boxes);
 		} else if (bedLink != null && cfg.professionFilter != null) {
 			bedLink = null;
 		}
@@ -232,10 +223,8 @@ public final class LinkRenderer {
 				if (!matchesFilter(job.profession())) {
 					continue;
 				}
-				if (!(level.getEntity(job.villagerUuid()) instanceof Villager v)) {
-					continue;
-				}
-				if (isOutsideRadius(v.position(), job.pos(), playerPos, r2)) {
+				Villager v = LinkDetector.findVillager(level, job.villagerUuid());
+				if (v == null || isOutsideRadius(v.position(), job.pos(), playerPos, r2)) {
 					continue;
 				}
 				addVillagerLink(level, v, job, false, pt, lines);
@@ -243,13 +232,8 @@ public final class LinkRenderer {
 		}
 		if (cfg.showBeds) {
 			for (LinkRecord bed : store.allBedLinks()) {
-				if (!(level.getEntity(bed.villagerUuid()) instanceof Villager v)) {
-					continue;
-				}
-				if (!matchesFilter(LinkDetector.professionOf(v))) {
-					continue;
-				}
-				if (isOutsideRadius(v.position(), bed.pos(), playerPos, r2)) {
+				Villager v = LinkDetector.findVillager(level, bed.villagerUuid());
+				if (v == null || !matchesFilter(LinkDetector.professionOf(v)) || isOutsideRadius(v.position(), bed.pos(), playerPos, r2)) {
 					continue;
 				}
 				addVillagerLink(level, v, bed, true, pt, lines);
@@ -285,7 +269,8 @@ public final class LinkRenderer {
 			for (BlockPos pos : conflictPositions) {
 				addBlockBox(pos, conflictColor, lineW, boxes);
 				for (LinkRecord rec : store.getJobLinksAt(pos)) {
-					if (level.getEntity(rec.villagerUuid()) instanceof Villager v) {
+					Villager v = LinkDetector.findVillager(level, rec.villagerUuid());
+					if (v != null) {
 						Vec3 eye = v.getEyePosition(pt);
 						Vec3 center = Vec3.atCenterOf(pos);
 						lines.add(new Line(eye.x, eye.y, eye.z, center.x, center.y, center.z, conflictColor, lineW));
@@ -354,13 +339,15 @@ public final class LinkRenderer {
 			if (firstJob == null) {
 				firstJob = rec;
 			}
-			if (level.getEntity(rec.villagerUuid()) instanceof Villager v) {
+			Villager v = LinkDetector.findVillager(level, rec.villagerUuid());
+			if (v != null) {
 				addEntityBox(v, pt, linkColor(level, rec, false), boxW, boxes);
 			}
 		}
 		LinkRecord bedLink = cfg.showBeds ? store.getBedLinkAt(hoveredBlock) : null;
-		if (bedLink != null && level.getEntity(bedLink.villagerUuid()) instanceof Villager v && matchesFilter(LinkDetector.professionOf(v))) {
-			addEntityBox(v, pt, linkColor(level, bedLink, true), boxW, boxes);
+		Villager bedOwner = bedLink != null ? LinkDetector.findVillager(level, bedLink.villagerUuid()) : null;
+		if (bedOwner != null && matchesFilter(LinkDetector.professionOf(bedOwner))) {
+			addEntityBox(bedOwner, pt, linkColor(level, bedLink, true), boxW, boxes);
 		} else if (bedLink != null && cfg.professionFilter != null) {
 			bedLink = null;
 		}
@@ -382,7 +369,8 @@ public final class LinkRenderer {
 			LinkRecord link = store.getJobLink(h.villagerUuid());
 			if (link == null || !link.pos().equals(h.pos()) || !matchesFilter(link.profession())) continue;
 			addBlockBox(h.pos(), color, w, boxes);
-			if (level.getEntity(h.villagerUuid()) instanceof Villager v) {
+			Villager v = LinkDetector.findVillager(level, h.villagerUuid());
+			if (v != null) {
 				Vec3 eye = v.getEyePosition(pt);
 				Vec3 center = Vec3.atCenterOf(h.pos());
 				lines.add(new Line(eye.x, eye.y, eye.z, center.x, center.y, center.z, color, w));
@@ -433,13 +421,13 @@ public final class LinkRenderer {
 			return cfg.showWorkstations && matchesFilter(WorkstationIndex.professionForBlock(state.getBlock()))
 				? pos.immutable() : null;
 		}
-		if (state.getBlock() instanceof AbstractBedBlock) {
+		if (state.getBlock() instanceof BedBlock) {
 			if (!cfg.showBeds) return null;
 			BlockPos head = WorkstationIndex.resolveBedHeadPos(level, pos, state);
 			if (head == null || cfg.professionFilter == null) return head;
 			LinkRecord link = store.getBedLinkAt(head);
-			return link != null && level.getEntity(link.villagerUuid()) instanceof Villager owner
-				&& matchesFilter(LinkDetector.professionOf(owner)) ? head : null;
+			Villager owner = link != null ? LinkDetector.findVillager(level, link.villagerUuid()) : null;
+			return owner != null && matchesFilter(LinkDetector.professionOf(owner)) ? head : null;
 		}
 		return null;
 	}
@@ -495,23 +483,22 @@ public final class LinkRenderer {
 		double maxX,
 		double maxY,
 		double maxZ,
-		int argb,
-		float width
+		int argb
 	) {
-		emitSegment(pose, buf, normal, minX, minY, minZ, maxX, minY, minZ, argb, width);
-		emitSegment(pose, buf, normal, maxX, minY, minZ, maxX, minY, maxZ, argb, width);
-		emitSegment(pose, buf, normal, maxX, minY, maxZ, minX, minY, maxZ, argb, width);
-		emitSegment(pose, buf, normal, minX, minY, maxZ, minX, minY, minZ, argb, width);
+		emitSegment(pose, buf, normal, minX, minY, minZ, maxX, minY, minZ, argb);
+		emitSegment(pose, buf, normal, maxX, minY, minZ, maxX, minY, maxZ, argb);
+		emitSegment(pose, buf, normal, maxX, minY, maxZ, minX, minY, maxZ, argb);
+		emitSegment(pose, buf, normal, minX, minY, maxZ, minX, minY, minZ, argb);
 
-		emitSegment(pose, buf, normal, minX, maxY, minZ, maxX, maxY, minZ, argb, width);
-		emitSegment(pose, buf, normal, maxX, maxY, minZ, maxX, maxY, maxZ, argb, width);
-		emitSegment(pose, buf, normal, maxX, maxY, maxZ, minX, maxY, maxZ, argb, width);
-		emitSegment(pose, buf, normal, minX, maxY, maxZ, minX, maxY, minZ, argb, width);
+		emitSegment(pose, buf, normal, minX, maxY, minZ, maxX, maxY, minZ, argb);
+		emitSegment(pose, buf, normal, maxX, maxY, minZ, maxX, maxY, maxZ, argb);
+		emitSegment(pose, buf, normal, maxX, maxY, maxZ, minX, maxY, maxZ, argb);
+		emitSegment(pose, buf, normal, minX, maxY, maxZ, minX, maxY, minZ, argb);
 
-		emitSegment(pose, buf, normal, minX, minY, minZ, minX, maxY, minZ, argb, width);
-		emitSegment(pose, buf, normal, maxX, minY, minZ, maxX, maxY, minZ, argb, width);
-		emitSegment(pose, buf, normal, maxX, minY, maxZ, maxX, maxY, maxZ, argb, width);
-		emitSegment(pose, buf, normal, minX, minY, maxZ, minX, maxY, maxZ, argb, width);
+		emitSegment(pose, buf, normal, minX, minY, minZ, minX, maxY, minZ, argb);
+		emitSegment(pose, buf, normal, maxX, minY, minZ, maxX, maxY, minZ, argb);
+		emitSegment(pose, buf, normal, maxX, minY, maxZ, maxX, maxY, maxZ, argb);
+		emitSegment(pose, buf, normal, minX, minY, maxZ, minX, maxY, maxZ, argb);
 	}
 
 	private static void emitSegment(
@@ -524,8 +511,7 @@ public final class LinkRenderer {
 		double x2,
 		double y2,
 		double z2,
-		int argb,
-		float width
+		int argb
 	) {
 		float nx = (float) (x2 - x1);
 		float ny = (float) (y2 - y1);
@@ -536,7 +522,7 @@ public final class LinkRenderer {
 		} else {
 			normal.set(nx, ny, nz).normalize();
 		}
-		buf.addVertex(pose, (float) x1, (float) y1, (float) z1).setColor(argb).setNormal(pose, normal).setLineWidth(width);
-		buf.addVertex(pose, (float) x2, (float) y2, (float) z2).setColor(argb).setNormal(pose, normal).setLineWidth(width);
+		buf.addVertex(pose, (float) x1, (float) y1, (float) z1).setColor(argb).setNormal(pose, normal.x, normal.y, normal.z);
+		buf.addVertex(pose, (float) x2, (float) y2, (float) z2).setColor(argb).setNormal(pose, normal.x, normal.y, normal.z);
 	}
 }
