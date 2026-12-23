@@ -3,17 +3,19 @@ package com.villagerlinkdetector;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.villagerlinkdetector.LinkStore.Confidence;
 import com.villagerlinkdetector.LinkStore.LinkRecord;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -75,7 +77,7 @@ public final class VldCommands {
 						}))))
 			.then(ClientCommands.literal("filter")
 				.then(ClientCommands.argument("profession", StringArgumentType.word())
-					.suggests((ctx, builder) -> SharedSuggestionProvider.suggest(FILTER_SUGGESTIONS, builder))
+					.suggests((ctx, builder) -> suggestProfessions(builder))
 					.executes(ctx -> executeFilter(ctx.getSource(), cfg, StringArgumentType.getString(ctx, "profession")))))
 			.then(ClientCommands.literal("beds")
 				.executes(ctx -> {
@@ -204,6 +206,16 @@ public final class VldCommands {
 			filterLabel
 		));
 		return 1;
+	}
+
+	private static CompletableFuture<Suggestions> suggestProfessions(SuggestionsBuilder builder) {
+		String remaining = builder.getRemaining().toLowerCase(Locale.ROOT);
+		for (String option : FILTER_SUGGESTIONS) {
+			if (option.startsWith(remaining)) {
+				builder.suggest(option);
+			}
+		}
+		return builder.buildFuture();
 	}
 
 	private static int executeFilter(FabricClientCommandSource src, ModConfig cfg, String raw) {

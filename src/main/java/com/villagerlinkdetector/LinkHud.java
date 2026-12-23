@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -47,7 +46,7 @@ public final class LinkHud implements HudElement {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor extractor, DeltaTracker deltaTracker) {
+	public void extractRenderState(GuiGraphicsExtractor extractor) {
 		if (!VillagerLinkDetector.overlayEnabled) {
 			return;
 		}
